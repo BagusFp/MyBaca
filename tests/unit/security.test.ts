@@ -1,7 +1,15 @@
 import { describe, expect, it, beforeEach } from "vitest";
 import { createHmac } from "node:crypto";
 import { isPrivateHost, isSafeImageUrl, signImageUrl, verifyImageToken } from "@/lib/security";
-import { cleanQuery, isValidChapterSlug, isValidGenre, isValidSlug, parseChapterNumber, parsePage } from "@/lib/validation";
+import {
+  cleanQuery,
+  isChapterOfComic,
+  isValidChapterSlug,
+  isValidGenre,
+  isValidSlug,
+  parseChapterNumber,
+  parsePage,
+} from "@/lib/validation";
 
 beforeEach(() => {
   process.env.MYBACA_IMAGE_SECRET = "test-secret-yang-cukup-panjang-123456";
@@ -51,6 +59,20 @@ describe("validasi input", () => {
     expect(isValidSlug("Solo Leveling")).toBe(false);
     expect(isValidChapterSlug("solo-leveling-chapter-10")).toBe(true);
     expect(parseChapterNumber("x-chapter-120-5")).toBe(120.5);
+    expect(parseChapterNumber("solo-leveling-chapter-179-end")).toBe(179);
+  });
+  it("chapter judul berawalan angka tetap sah", () => {
+    // Pola BacaKomik: slug judul "883432-eleceed", chapter "eleceed-chapter-426".
+    expect(isChapterOfComic("883432-eleceed", "eleceed-chapter-426")).toBe(true);
+    expect(
+      isChapterOfComic("478804-omniscient-readers-viewpoint", "omniscient-readers-viewpoint-chapter-321"),
+    ).toBe(true);
+    expect(isChapterOfComic("solo-leveling", "solo-leveling-chapter-179-end")).toBe(true);
+    expect(isChapterOfComic("883432-eleceed", "883432-eleceed-chapter-426")).toBe(true);
+    // Chapter judul lain tetap ditolak.
+    expect(isChapterOfComic("883432-eleceed", "solo-leveling-chapter-10")).toBe(false);
+    expect(isChapterOfComic("eleceed", "eleceedx-chapter-1")).toBe(false);
+    expect(isChapterOfComic("../etc", "eleceed-chapter-1")).toBe(false);
   });
   it("query, genre, page, next", () => {
     expect(cleanQuery("  evil   dragon ")).toBe("evil dragon");

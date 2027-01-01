@@ -77,6 +77,22 @@ test("reader tap scroll, prev/next, chapter terbaru tanpa pill", async ({ page }
   await expect(page).toHaveURL(/chapter-125/);
 });
 
+test("chapter judul berawalan angka bisa dibaca", async ({ page }) => {
+  await openHome(page);
+  // Slug judul BacaKomik berawalan angka, slug chapter tanpa awalan itu.
+  await page.goto("/baca/883432-eleceed/eleceed-chapter-426");
+  await expect(page.getByAltText("Halaman 1", { exact: true })).toBeVisible();
+  await expect(page.getByText("Chapter tidak valid.")).toHaveCount(0);
+
+  await page.goto(
+    "/baca/478804-omniscient-readers-viewpoint/omniscient-readers-viewpoint-chapter-321",
+  );
+  await expect(page.getByAltText("Halaman 1", { exact: true })).toBeVisible();
+
+  const mismatch = await page.request.get("/api/chapter/883432-eleceed/solo-leveling-chapter-10");
+  expect(mismatch.status()).toBe(400);
+});
+
 test("Auto Next Batal menahan, toggle mati tidak pindah", async ({ page }) => {
   await openHome(page);
   await page.goto(`/baca/${EVIL}/${EVIL}-chapter-124`);

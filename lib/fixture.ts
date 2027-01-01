@@ -33,6 +33,15 @@ export const fixtureItems: ComicItem[] = [
   item({ title: "Serena", slug: "serena", chapter: "Chapter 80", chapterNumber: 80, rating: "7.00", genres: ["Historical", "Romance"] }),
   item({ title: "<script>alert(1)</script> Judul Aman", slug: "judul-aman", chapter: "Chapter 3", chapterNumber: 3, type: "Manga" }),
   item({ title: "Solo Leveling", slug: "solo-leveling", chapter: "Chapter 200", chapterNumber: 200, rating: "8.60" }),
+  // Pola BacaKomik asli: slug judul berawalan angka, slug chapter tanpa awalan.
+  item({ title: "Eleceed", slug: "883432-eleceed", chapter: "Chapter 426", chapterNumber: 426, rating: "8.90" }),
+  item({
+    title: "Omniscient Reader's Viewpoint",
+    slug: "478804-omniscient-readers-viewpoint",
+    chapter: "Chapter 321",
+    chapterNumber: 321,
+    rating: "8.80",
+  }),
 ];
 
 export function fixtureCatalog(kind: string, query?: string): CatalogResponse {
@@ -54,7 +63,7 @@ export function fixtureDetail(slug: string): ComicDetail | null {
     chapters.push({
       number: n,
       label: `Chapter ${n}`,
-      chapterSlug: `${slug}-chapter-${n}`,
+      chapterSlug: `${slug.replace(/^\d+-/, "")}-chapter-${n}`,
       date: n === latest ? "7 hari yang lalu" : "1 minggu yang lalu",
     });
   }

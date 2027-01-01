@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
 import { getChapter, UpstreamError } from "@/lib/upstream";
-import { isValidChapterSlug, isValidSlug } from "@/lib/validation";
+import { isChapterOfComic } from "@/lib/validation";
 import { rateLimited } from "@/lib/ratelimit";
 
 export async function GET(req: Request, ctx: { params: Promise<{ slug: string; chapterSlug: string }> }) {
   if (rateLimited(req, "chapter", 120)) return NextResponse.json({ error: "Terlalu banyak permintaan." }, { status: 429 });
   const { slug, chapterSlug } = await ctx.params;
-  if (!isValidSlug(slug) || !isValidChapterSlug(chapterSlug) || !chapterSlug.startsWith(`${slug}-chapter-`)) {
+  if (!isChapterOfComic(slug, chapterSlug)) {
     return NextResponse.json({ error: "Chapter tidak valid." }, { status: 400 });
   }
   try {
