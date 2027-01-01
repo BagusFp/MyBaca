@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chapterStats, dedupeItems, normalizeTitle, rankCandidates } from "@/lib/multisource";
+import { chapterStats, dedupeItems, isLogoCoverUrl, normalizeTitle, rankCandidates } from "@/lib/multisource";
 import type { ComicItem } from "@/lib/types";
 
 function item(partial: Partial<ComicItem> & { title: string; slug: string }): ComicItem {
@@ -44,5 +44,20 @@ describe("multisource", () => {
     expect(out).toHaveLength(2);
     expect(out[0].source).toBe("kiryuu");
     expect(out[0].sources?.map((s) => s.source)).toEqual(["kiryuu", "bacakomik"]);
+  });
+
+  it("cover sumber terpilih kosong diambil dari sumber lain judul yang sama", () => {
+    const out = dedupeItems([
+      item({ title: "Arelyn Is Sick and Tired", slug: "arelyn-is-sick-and-tired", source: "kiryuu", chapterNumber: 92, uniqueChapters: 94, cover: null }),
+      item({ title: "Arelyn Is Sick and Tired", slug: "arelyn-is-sick-and-tired", source: "komikstation", chapterNumber: 92, uniqueChapters: 93, cover: "/api/image?t=cover" }),
+    ]);
+    expect(out[0].source).toBe("kiryuu");
+    expect(out[0].cover).toBe("/api/image?t=cover");
+  });
+
+  it("logo situs sumber dikenali bukan cover judul", () => {
+    expect(isLogoCoverUrl("https://v8.kiryuu.to/wp-content/uploads/2021/05/logo-kiryuu-219671-d1yvN4qK.png")).toBe(true);
+    expect(isLogoCoverUrl("https://v8.kiryuu.to/wp-content/uploads/2026/08/image_2026-08-04_112519652.png")).toBe(false);
+    expect(isLogoCoverUrl(null)).toBe(false);
   });
 });

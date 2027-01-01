@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { Suspense, use, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { CardSkeletons } from "@/components/ComicCard";
-import { historyFor, isBookmarked, toggleBookmark, useCachedFetch, useHiddenGenres } from "@/lib/client";
+import { CardSkeletons, CoverPlaceholder } from "@/components/ComicCard";
+import { cleanCover, historyFor, isBookmarked, toggleBookmark, useCachedFetch, useHiddenGenres } from "@/lib/client";
 import { chapterRanges, rangeIndexForNumber, searchChapter } from "@/lib/chapters";
 import { hiddenGenresOf } from "@/lib/genres";
 import type { ComicDetail } from "@/lib/types";
@@ -45,10 +45,12 @@ function DetailInner({ slug }: { slug: string }) {
     <>
       <div className="detail-head">
         <div className="detail-cover">
-          {data.cover ? (
+          {cleanCover(data.cover) ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={data.cover} alt="" />
-          ) : null}
+            <img src={cleanCover(data.cover) ?? undefined} alt="" />
+          ) : (
+            <CoverPlaceholder title={data.title} />
+          )}
         </div>
         <div style={{ minWidth: 0 }}>
           <h1 className="detail-title">{data.title}</h1>

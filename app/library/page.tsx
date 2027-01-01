@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import ComicCard, { Reveal } from "@/components/ComicCard";
-import { getBookmarks, getHistory, type Bookmark, type HistoryEntry } from "@/lib/client";
+import ComicCard, { CoverPlaceholder, Reveal } from "@/components/ComicCard";
+import { cleanCover, getBookmarks, getHistory, type Bookmark, type HistoryEntry } from "@/lib/client";
 
 export default function LibraryPage() {
   const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
@@ -30,10 +30,12 @@ export default function LibraryPage() {
             <Reveal key={h.slug} index={i}>
               <Link href={`/baca/${h.slug}/${h.chapterSlug}?source=${h.source ?? "bacakomik"}`} className="card">
                 <div className="card-cover">
-                  {h.cover ? (
+                  {cleanCover(h.cover) ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={h.cover} alt="" loading="lazy" />
-                  ) : null}
+                    <img src={cleanCover(h.cover) ?? undefined} alt="" loading="lazy" />
+                  ) : (
+                    <CoverPlaceholder title={h.title} />
+                  )}
                 </div>
                 <div className="card-body">
                   <div className="card-title">{h.title}</div>

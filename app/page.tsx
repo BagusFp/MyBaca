@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import ComicCard, { CardSkeletons, Reveal } from "@/components/ComicCard";
-import { getHistory, useCachedFetch, useHiddenGenres, type HistoryEntry } from "@/lib/client";
+import ComicCard, { CardSkeletons, CoverPlaceholder, Reveal } from "@/components/ComicCard";
+import { cleanCover, getHistory, useCachedFetch, useHiddenGenres, type HistoryEntry } from "@/lib/client";
 import { filterByGenre } from "@/lib/genres";
 import type { CatalogResponse } from "@/lib/types";
 
@@ -54,10 +54,12 @@ export default function HomePage() {
               <Reveal key={h.slug} index={i}>
                 <Link href={`/baca/${h.slug}/${h.chapterSlug}?source=${h.source ?? "bacakomik"}`} className="card">
                   <div className="card-cover">
-                    {h.cover ? (
+                    {cleanCover(h.cover) ? (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={h.cover} alt="" loading="lazy" />
-                    ) : null}
+                      <img src={cleanCover(h.cover) ?? undefined} alt="" loading="lazy" />
+                    ) : (
+                      <CoverPlaceholder title={h.title} />
+                    )}
                   </div>
                   <div className="card-body">
                     <div className="card-title">{h.title}</div>

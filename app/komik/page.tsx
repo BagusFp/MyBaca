@@ -90,7 +90,7 @@ function KomikInner() {
             })}
           </div>
           <div className="filter-row">
-            <Link href="/akun#genre" className="chip">Pengaturan Genre</Link>
+            <Link href="/akun#genre" className="chip">Sensitive Content</Link>
           </div>
         </>
       ) : null}

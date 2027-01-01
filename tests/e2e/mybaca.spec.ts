@@ -150,8 +150,9 @@ test("proxy gambar menolak token palsu dan host internal", async ({ page, reques
 test("search gabungan menemukan Arelyn dari sumber cadangan dan bisa dibaca", async ({ page }) => {
   await page.goto("/komik?q=arelyn");
   await expect(page.getByTestId("comic-card").first()).toContainText("Arelyn Is Sick and Tired");
+  await expect(page.getByTestId("comic-card").first()).toContainText("AI");
   await page.getByTestId("comic-card").first().click();
-  await expect(page).toHaveURL(/source=kiryuu/);
+  await expect(page).not.toHaveURL(/source=/);
   await expect(page.getByRole("heading", { name: /Arelyn/ })).toBeVisible();
   await expect(page.getByText(/kiryuu · Chapter 92/)).toBeVisible();
   await page.getByRole("link", { name: "Chapter Terbaru" }).click();
@@ -159,7 +160,7 @@ test("search gabungan menemukan Arelyn dari sumber cadangan dan bisa dibaca", as
   await expect(page.getByAltText("Halaman 1", { exact: true })).toBeVisible();
 });
 
-test("pengaturan genre: sensitif mati default, bisa dinyalakan dan bertahan", async ({ page }) => {
+test("sensitive content: satu tombol, mati default, bisa dinyalakan dan bertahan", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByText("Contoh Yaoi Tersembunyi")).toHaveCount(0);
   await expect(page.getByText("Contoh Ecchi Tersembunyi")).toHaveCount(0);
@@ -170,21 +171,22 @@ test("pengaturan genre: sensitif mati default, bisa dinyalakan dan bertahan", as
 
   await page.getByRole("link", { name: /Akun/ }).click();
   await expect(page.getByRole("heading", { name: "Pengaturan" })).toBeVisible();
-  const yaoi = page.getByRole("switch", { name: "Genre Yaoi" });
-  await expect(yaoi).toHaveAttribute("aria-checked", "false");
-  await yaoi.click();
-  await expect(yaoi).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByRole("switch")).toHaveCount(1);
+  const sensitive = page.getByRole("switch", { name: "Sensitive Content" });
+  await expect(sensitive).toHaveAttribute("aria-checked", "false");
+  await sensitive.click();
+  await expect(sensitive).toHaveAttribute("aria-checked", "true");
 
   await page.reload();
-  await expect(page.getByRole("switch", { name: "Genre Yaoi" })).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByRole("switch", { name: "Sensitive Content" })).toHaveAttribute("aria-checked", "true");
 
   await page.goto("/");
   await expect(page.getByText("Contoh Yaoi Tersembunyi").first()).toBeVisible();
-  await expect(page.getByText("Contoh Ecchi Tersembunyi")).toHaveCount(0);
+  await expect(page.getByText("Contoh Ecchi Tersembunyi").first()).toBeVisible();
 
   await page.goto("/akun");
-  await page.getByRole("button", { name: "Reset Genre ke Default" }).click();
-  await expect(page.getByRole("switch", { name: "Genre Yaoi" })).toHaveAttribute("aria-checked", "false");
+  await page.getByRole("switch", { name: "Sensitive Content" }).click();
+  await expect(page.getByRole("switch", { name: "Sensitive Content" })).toHaveAttribute("aria-checked", "false");
   await page.goto("/");
   await expect(page.getByText("Contoh Yaoi Tersembunyi")).toHaveCount(0);
 });

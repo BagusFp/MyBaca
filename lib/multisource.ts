@@ -55,6 +55,12 @@ export function rankCandidates<T>(candidates: RankedCandidate<T>[]): RankedCandi
   });
 }
 
+/** URL gambar yang sebenarnya logo situs sumber, bukan cover judul.
+ *  Detail Kiryuu misalnya mengembalikan logo Kiryuu sebagai imageSrc. */
+export function isLogoCoverUrl(url: string | null | undefined): boolean {
+  return Boolean(url && /logo[-_]/i.test(url));
+}
+
 export function dedupeItems(items: ComicItem[]): ComicItem[] {
   const groups = new Map<string, ComicItem[]>();
   for (const item of items) {
@@ -76,6 +82,9 @@ export function dedupeItems(items: ComicItem[]): ComicItem[] {
       })),
     );
     const winner = { ...ranked[0].value };
+    // Sumber terpilih bisa tidak punya cover, ambil dari sumber lain
+    // judul yang sama sebelum menyerah ke placeholder.
+    if (!winner.cover) winner.cover = ranked.find((r) => r.value.cover)?.value.cover ?? null;
     const seenSource = new Set<string>();
     winner.sources = ranked
       .filter((r) => {

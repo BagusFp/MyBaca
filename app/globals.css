@@ -125,6 +125,9 @@ img { display: block; }
 .detail-head { display: flex; gap: 16px; margin-top: 10px; }
 .detail-cover { width: 132px; flex: none; border-radius: 10px; overflow: hidden; background: #262626; }
 .detail-cover img { width: 100%; aspect-ratio: 146/208; object-fit: cover; }
+.cover-placeholder { width: 100%; height: 100%; min-height: 100%; aspect-ratio: 146/208; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; background: linear-gradient(160deg, #2b2140, #1b1b1b); color: #c9b8ff; }
+.cover-placeholder span { font-size: 30px; font-weight: 800; letter-spacing: 1px; }
+.cover-placeholder small { font-size: 11px; color: #9a8fc0; }
 .detail-title { font-size: 24px; line-height: 1.25; margin: 2px 0 10px; }
 .synopsis { color: var(--muted); line-height: 1.65; }
 .chapter-list { display: grid; gap: 8px; margin-top: 14px; }

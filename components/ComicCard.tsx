@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { ComicItem } from "@/lib/types";
-import { prefetchDetail } from "@/lib/client";
+import { cleanCover, prefetchDetail } from "@/lib/client";
 
 export function Reveal({ children, index = 0 }: { children: React.ReactNode; index?: number }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -44,6 +44,17 @@ const ClockIcon = () => (
   <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
 );
 
+export function CoverPlaceholder({ title }: { title: string }) {
+  const initials = title.replace(/[^A-Za-z0-9 ]/g, "").split(" ").filter(Boolean).slice(0, 2)
+    .map((w) => w[0].toUpperCase()).join("") || "MB";
+  return (
+    <div className="cover-placeholder" aria-hidden>
+      <span>{initials}</span>
+      <small>MyBaca</small>
+    </div>
+  );
+}
+
 export default function ComicCard({
   item,
   progress,
@@ -55,16 +66,18 @@ export default function ComicCard({
 }) {
   return (
     <Link
-      href={`/komik/${item.slug}${item.source ? `?source=${item.source}` : ""}`}
+      href={`/komik/${item.slug}`}
       className="card"
-      onPointerDown={() => prefetchDetail(item.slug, item.source)}
+      onPointerDown={() => prefetchDetail(item.slug)}
       data-testid="comic-card"
     >
       <div className="card-cover">
-        {item.cover ? (
+        {cleanCover(item.cover) ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={item.cover} alt="" loading="lazy" />
-        ) : null}
+          <img src={cleanCover(item.cover) ?? undefined} alt="" loading="lazy" />
+        ) : (
+          <CoverPlaceholder title={item.title} />
+        )}
         {item.rating ? <span className="rating-badge">★ {item.rating}</span> : null}
         {newCount && newCount > 0 ? <span className="new-badge">Baru +{newCount}</span> : null}
       </div>

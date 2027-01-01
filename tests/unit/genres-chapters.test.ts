@@ -18,10 +18,10 @@ const ref = (number: number): ChapterRef => ({
 
 describe("pengaturan genre", () => {
   it("default aman: sensitif dan 18+ mati, genre biasa nyala", () => {
-    for (const slug of ["yaoi", "yuri", "ecchi", "mature", "adult", "smut", "doujinshi"]) {
+    for (const slug of ["yaoi", "yuri", "ecchi", "mature", "adult", "smut", "doujinshi", "gender-bender", "harem"]) {
       expect(DEFAULT_HIDDEN_SLUGS).toContain(slug);
     }
-    for (const slug of ["action", "romance", "historical", "josei", "seinen", "gender-bender", "harem"]) {
+    for (const slug of ["action", "romance", "historical", "josei", "seinen"]) {
       expect(DEFAULT_HIDDEN_SLUGS).not.toContain(slug);
     }
   });
@@ -43,9 +43,8 @@ describe("pengaturan genre", () => {
     ];
     const out = filterByGenre(items, new Set(DEFAULT_HIDDEN_SLUGS));
     expect(out.map((i) => i.title)).toEqual(["B", "C"]);
-    // Menyalakan Yaoi lagi menampilkan judulnya.
-    const hidden = new Set(DEFAULT_HIDDEN_SLUGS.filter((s) => s !== "yaoi"));
-    expect(filterByGenre(items, hidden).map((i) => i.title)).toEqual(["A", "B", "C"]);
+    // Sensitive Content nyala berarti tidak ada genre yang disembunyikan.
+    expect(filterByGenre(items, new Set()).map((i) => i.title)).toEqual(["A", "B", "C"]);
   });
 
   it("parameter hide hanya menerima slug genre yang dikenal", () => {

@@ -1,7 +1,7 @@
 import { imageProxyPath, isFixtureMode } from "./security";
 import { fixtureCatalog, fixtureChapter, fixtureDetail } from "./fixture";
 import type { CatalogResponse, ChapterData, ComicDetail, ComicItem, SourceId, SourceOption } from "./types";
-import { chapterStats, dedupeItems, normalizeTitle, rankCandidates } from "./multisource";
+import { chapterStats, dedupeItems, isLogoCoverUrl, normalizeTitle, rankCandidates } from "./multisource";
 import { formatChapter, parseChapterNumber } from "./validation";
 import { canonicalGenres, filterByGenre } from "./genres";
 
@@ -37,6 +37,10 @@ async function fetchJson(path: string, revalidate: number, base: string = BASE):
   return data;
 }
 
+function coverPath(url: string | null): string | null {
+  return isLogoCoverUrl(url) ? null : imageProxyPath(url);
+}
+
 function str(v: unknown): string | null {
   return typeof v === "string" && v.trim() ? v.trim() : null;
 }
@@ -67,7 +71,7 @@ function normalizeItem(raw: Record<string, unknown>, source: SourceId = "bacakom
   return {
     title,
     slug,
-    cover: imageProxyPath(str(raw.cover) ?? str(raw.image) ?? str(raw.thumbnail)),
+    cover: coverPath(str(raw.cover) ?? str(raw.image) ?? str(raw.thumbnail)),
     chapter: chapterNumber !== null ? formatChapter(chapterNumber) : chapterRaw,
     chapterNumber,
     date: str(raw.date) ?? str(raw.updatedAt) ?? str(raw.update),
@@ -184,7 +188,7 @@ async function getDetailBaca(slug: string): Promise<ComicDetail> {
   return {
     title,
     slug,
-    cover: imageProxyPath(str(detail.cover) ?? str(detail.image)),
+    cover: coverPath(str(detail.cover) ?? str(detail.image)),
     rating: str(detail.rating),
     status: str(detail.status),
     type: titleCaseType(str(detail.type)),
@@ -295,7 +299,7 @@ async function kiryuuDetail(slug: string): Promise<ComicDetail> {
   const genresRaw = Array.isArray(data.genres) ? data.genres : [];
   return {
     title, slug,
-    cover: imageProxyPath(str(data.imageSrc)),
+    cover: coverPath(str(data.imageSrc) ?? str(data.image) ?? str(data.cover)),
     rating: str(data.rating), status: str(data.status),
     type: titleCaseType(str(data.type)), author: str(data.author), release: null,
     synopsis: str(data.synopsis)?.slice(0, 1200) ?? null,
@@ -323,7 +327,7 @@ async function komikstationDetail(slug: string): Promise<ComicDetail> {
   const genresRaw = Array.isArray(data.genres) ? data.genres : [];
   return {
     title, slug,
-    cover: imageProxyPath(str(data.imageSrc)),
+    cover: coverPath(str(data.imageSrc) ?? str(data.image) ?? str(data.cover)),
     rating: str(data.rating), status: str(data.status),
     type: titleCaseType(str(data.type)), author: str(data.author), release: null,
     synopsis: str(data.synopsis)?.slice(0, 1200) ?? null,
@@ -370,7 +374,7 @@ async function komikuDetail(slug: string): Promise<ComicDetail> {
     ? canonicalGenres([...genreMatch[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]))
     : [];
   return {
-    title, slug, cover: imageProxyPath(cover), rating: null, status: null,
+    title, slug, cover: coverPath(cover), rating: null, status: null,
     type: null, author: null, release: null, synopsis: null, genres: komikuGenres,
     chapters, source: "komiku",
   };
@@ -549,7 +553,16 @@ export async function getDetail(slug: string, source?: SourceId): Promise<ComicD
   // Sumber yang diminta eksplisit (bookmark/progress/pindah manual) dihormati,
   // tidak loncat otomatis di tengah baca.
   const chosen = (source && ranked.find((r) => r.detail.source === source)) || ranked[0];
-  return { ...chosen.detail, sources: options };
+  let cover = chosen.detail.cover ?? ranked.find((r) => r.detail.cover)?.detail.cover ?? null;
+  if (!cover) {
+    // Detail Kiryuu tidak memberi cover judul, hanya logo situsnya.
+    // Search Kiryuu memberi cover yang benar, ambil dari sana.
+    try {
+      const found = await kiryuuSearch(chosen.detail.title);
+      cover = found.find((i) => normalizeTitle(i.title) === normalizeTitle(chosen.detail.title))?.cover ?? null;
+    } catch { /* placeholder di client */ }
+  }
+  return { ...chosen.detail, cover, sources: options };
 }
 
 export async function getChapter(slug: string, chapterSlug: string, source: SourceId = "bacakomik"): Promise<ChapterData> {

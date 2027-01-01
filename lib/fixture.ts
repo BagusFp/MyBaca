@@ -41,6 +41,7 @@ export const fixtureItems: ComicItem[] = [
     chapter: "Chapter 92",
     chapterNumber: 92,
     rating: "8.20",
+    cover: null,
     genres: ["Fantasy", "Romance", "Shoujo"],
     source: "kiryuu",
     sources: [

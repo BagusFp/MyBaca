@@ -23,17 +23,17 @@ export const SENSITIVE_GENRES = [
   "Smut", "Yaoi", "Yuri",
 ] as const;
 
-export const DEFAULT_HIDDEN_GENRES = [
-  "Adult", "Doujinshi", "Ecchi", "Girls' Love", "Loli", "Lolicon", "Mature",
-  "Shotacon", "Shoujo Ai", "Shounen Ai", "Smut", "Yaoi", "Yuri",
-] as const;
+// Satu tombol Sensitive Content mengendalikan semua genre sensitif/18+
+// sekaligus. Default mati, jadi semuanya tersembunyi sampai dinyalakan.
+export const DEFAULT_HIDDEN_GENRES = SENSITIVE_GENRES;
 
 export function genreSlug(name: string): string {
   return name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 }
 
 export const GENRE_SLUGS = new Set<string>(GENRES.map(genreSlug));
-export const DEFAULT_HIDDEN_SLUGS = DEFAULT_HIDDEN_GENRES.map(genreSlug);
+export const SENSITIVE_SLUGS = SENSITIVE_GENRES.map(genreSlug);
+export const DEFAULT_HIDDEN_SLUGS = SENSITIVE_SLUGS;
 export const TYPES = ["manga", "manhwa", "manhua"] as const;
 export type ComicType = (typeof TYPES)[number];
 

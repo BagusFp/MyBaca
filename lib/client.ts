@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { DEFAULT_HIDDEN_SLUGS, GENRE_SLUGS } from "./genres";
+import { SENSITIVE_SLUGS } from "./genres";
 import type { ComicItem, SourceId } from "./types";
 
 export interface Bookmark extends ComicItem {
@@ -23,6 +23,7 @@ const BOOKMARKS_KEY = "mybaca:bookmarks";
 const HISTORY_KEY = "mybaca:history";
 const CACHE_PREFIX = "mybaca:cache:";
 const HIDDEN_GENRES_KEY = "mybaca:hidden-genres";
+const SENSITIVE_KEY = "mybaca:sensitive-content";
 
 function readJson<T>(key: string, fallback: T): T {
   try {
@@ -114,33 +115,36 @@ export function useCachedFetch<T>(key: string, url: string) {
   return { data, error, refreshing, loading: data === null && !error };
 }
 
-/** Genre yang dimatikan pengguna. Belum pernah diatur = default aman,
- *  genre sensitif/18+ mati. Tersimpan di perangkat ini saja. */
-export function getHiddenGenres(): string[] {
+/** Satu tombol Sensitive Content untuk semua genre sensitif/18+.
+ *  Default mati. Pengaturan lama per genre dimigrasikan dengan aman:
+ *  hanya dianggap nyala kalau dulu semua genre sensitif memang dinyalakan. */
+export function getSensitiveContent(): boolean {
   try {
-    const raw = localStorage.getItem(HIDDEN_GENRES_KEY);
-    if (raw === null) return [...DEFAULT_HIDDEN_SLUGS];
-    const parsed = JSON.parse(raw) as unknown;
-    if (!Array.isArray(parsed)) return [...DEFAULT_HIDDEN_SLUGS];
-    return parsed.filter((s): s is string => typeof s === "string" && GENRE_SLUGS.has(s));
+    const raw = localStorage.getItem(SENSITIVE_KEY);
+    if (raw !== null) return raw === "1";
+    const old = localStorage.getItem(HIDDEN_GENRES_KEY);
+    if (old === null) return false;
+    const parsed = JSON.parse(old) as unknown;
+    if (!Array.isArray(parsed)) return false;
+    const hidden = new Set(parsed.filter((x): x is string => typeof x === "string"));
+    return SENSITIVE_SLUGS.every((slug) => !hidden.has(slug));
   } catch {
-    return [...DEFAULT_HIDDEN_SLUGS];
+    return false;
   }
 }
 
-export function setHiddenGenres(hidden: string[]) {
-  writeJson(HIDDEN_GENRES_KEY, hidden.filter((s) => GENRE_SLUGS.has(s)));
+export function setSensitiveContent(on: boolean) {
+  try {
+    localStorage.setItem(SENSITIVE_KEY, on ? "1" : "0");
+    localStorage.removeItem(HIDDEN_GENRES_KEY);
+  } catch { /* abaikan */ }
   window.dispatchEvent(new Event("mybaca:genres"));
 }
 
-export function resetHiddenGenres() {
-  setHiddenGenres([...DEFAULT_HIDDEN_SLUGS]);
-}
-
-export function useHiddenGenres(): string[] {
-  const [hidden, setHidden] = useState<string[]>([...DEFAULT_HIDDEN_SLUGS]);
+export function useSensitiveContent(): boolean {
+  const [on, setOn] = useState(false);
   useEffect(() => {
-    const load = () => setHidden(getHiddenGenres());
+    const load = () => setOn(getSensitiveContent());
     load();
     window.addEventListener("mybaca:genres", load);
     window.addEventListener("storage", load);
@@ -149,7 +153,33 @@ export function useHiddenGenres(): string[] {
       window.removeEventListener("storage", load);
     };
   }, []);
-  return hidden;
+  return on;
+}
+
+/** Slug genre yang disembunyikan saat Sensitive Content mati. */
+export function getHiddenGenres(): string[] {
+  return getSensitiveContent() ? [] : [...SENSITIVE_SLUGS];
+}
+
+export function useHiddenGenres(): string[] {
+  const on = useSensitiveContent();
+  return on ? [] : [...SENSITIVE_SLUGS];
+}
+
+/** Cover lama yang tersimpan bisa berupa logo situs sumber (mis. logo
+ *  Kiryuu), bukan cover judul. Token proxy membawa URL aslinya, jadi bisa
+ *  dikenali dan diperlakukan sebagai tidak ada cover. */
+export function cleanCover(cover: string | null | undefined): string | null {
+  if (!cover) return null;
+  try {
+    const t = new URLSearchParams(cover.split("?")[1] ?? "").get("t");
+    if (t) {
+      const payload = t.split(".")[0].replace(/-/g, "+").replace(/_/g, "/");
+      const url = atob(payload);
+      if (/logo[-_]/i.test(url)) return null;
+    }
+  } catch { /* biarkan apa adanya */ }
+  return cover;
 }
 
 export function prefetchDetail(slug: string, source?: SourceId) {
