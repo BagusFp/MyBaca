@@ -339,3 +339,71 @@ test("HP: grid genre tanpa scroll, genre aktif dan terakhir terjangkau", async (
   await expect(page.getByRole("button", { name: "Wuxia", exact: true })).toBeVisible();
   await expect(page).toHaveURL(/genre=wuxia.*type=manhwa.*page=2/);
 });
+
+test("PWA standalone: manifest, ikon PNG, dan service worker terdaftar", async ({ page, request }) => {
+  await page.goto("/");
+
+  const manifestHref = await page
+    .locator('link[rel="manifest"]')
+    .getAttribute("href");
+  expect(manifestHref).toBe("/manifest.webmanifest");
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute(
+    "content",
+    "#101010",
+  );
+  await expect(page.locator('meta[name="viewport"]')).toHaveAttribute(
+    "content",
+    /viewport-fit=cover/,
+  );
+
+  const manifestResponse = await request.get("/manifest.webmanifest");
+  expect(manifestResponse.ok()).toBeTruthy();
+  expect(manifestResponse.headers()["content-type"]).toContain(
+    "application/manifest+json",
+  );
+  const manifest = await manifestResponse.json();
+  expect(manifest).toMatchObject({
+    name: "MyBaca",
+    short_name: "MyBaca",
+    start_url: "/",
+    scope: "/",
+    display: "standalone",
+    orientation: "portrait",
+    background_color: "#101010",
+    theme_color: "#101010",
+  });
+  expect(manifest.icons).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ sizes: "192x192", purpose: "any" }),
+      expect.objectContaining({ sizes: "512x512", purpose: "any" }),
+      expect.objectContaining({ sizes: "192x192", purpose: "maskable" }),
+      expect.objectContaining({ sizes: "512x512", purpose: "maskable" }),
+    ]),
+  );
+
+  for (const icon of manifest.icons) {
+    const response = await request.get(icon.src);
+    expect(response.ok()).toBeTruthy();
+    expect(response.headers()["content-type"]).toContain("image/png");
+    const body = await response.body();
+    expect(body.subarray(1, 4).toString()).toBe("PNG");
+    const [expectedWidth, expectedHeight] = icon.sizes.split("x").map(Number);
+    expect(body.readUInt32BE(16)).toBe(expectedWidth);
+    expect(body.readUInt32BE(20)).toBe(expectedHeight);
+  }
+
+  const appleIcon = await request.get("/pwa-icon/icon-180.png");
+  expect(appleIcon.ok()).toBeTruthy();
+  expect((await appleIcon.body()).readUInt32BE(16)).toBe(180);
+
+  await expect
+    .poll(
+      () =>
+        page.evaluate(async () => {
+          const registration = await navigator.serviceWorker.getRegistration("/");
+          return registration?.active?.scriptURL ?? registration?.installing?.scriptURL ?? "";
+        }),
+      { timeout: 10_000 },
+    )
+    .toContain("/sw.js");
+});
