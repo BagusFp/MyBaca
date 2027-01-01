@@ -3,7 +3,8 @@ import { fixtureCatalog, fixtureChapter, fixtureDetail } from "./fixture";
 import type { CatalogResponse, ChapterData, ComicDetail, ComicItem, SourceId, SourceOption } from "./types";
 import { chapterStats, dedupeItems, isLogoCoverUrl, normalizeTitle, rankCandidates } from "./multisource";
 import { formatChapter, parseChapterNumber } from "./validation";
-import { canonicalGenres, filterByGenre } from "./genres";
+import { GENRES, canonicalGenres, filterByGenre, genreSlug } from "./genres";
+import { parseBacaKomikCatalog } from "./bacakomik-catalog";
 
 const BASE = (process.env.SANKA_BASE_URL || "https://www.sankavollerei.web.id/comic/bacakomik").replace(/\/$/, "");
 const SANKA = BASE.replace(/\/bacakomik$/, "");
@@ -87,10 +88,127 @@ function normalizeList(data: Record<string, unknown>, page: number): CatalogResp
   const items = Array.isArray(list)
     ? list.map((x) => normalizeItem(x as Record<string, unknown>)).filter((x): x is ComicItem => Boolean(x))
     : [];
-  return { items, hasNextPage: data.hasNextPage === true, page };
+  return { items, hasNextPage: data.hasNextPage === true, page, totalPages: null };
 }
 
 export type CatalogKind = "latest" | "populer" | "recomen" | "genre" | "type" | "search";
+
+function catalogBasePath(kind: "latest" | "genre" | "type", value: string): string {
+  if (kind === "latest") return "https://bacakomik.cx/komik-terbaru/";
+  if (kind === "genre") return `https://bacakomik.cx/genres/${encodeURIComponent(value)}/`;
+  return `https://bacakomik.cx/baca-${encodeURIComponent(value)}/`;
+}
+
+/** Katalog berpaginasi dibaca langsung dari BacaKomik karena API Sanka
+ *  tidak memberi total halaman dan parameter page-nya berhenti berubah
+ *  sesudah beberapa halaman. Gagal parse atau situs menolak berarti
+ *  pemanggil jatuh kembali ke Sanka dengan total tidak diketahui. */
+async function directCatalog(
+  kind: "latest" | "genre" | "type",
+  value: string,
+  page: number,
+): Promise<CatalogResponse> {
+  const base = catalogBasePath(kind, value);
+  const genreName = kind === "genre" ? GENRES.find((g) => genreSlug(g) === value) : undefined;
+  const genres = genreName ? [genreName] : [];
+  const revalidate = kind === "latest" ? 300 : 1800;
+  const parse = (html: string, atPage: number): CatalogResponse => {
+    const parsed = parseBacaKomikCatalog(html, atPage, genres);
+    return {
+      ...parsed,
+      items: parsed.items.map((item) => ({ ...item, cover: coverPath(item.cover) })),
+    };
+  };
+
+  try {
+    const data = parse(await fetchText(page > 1 ? `${base}page/${page}/` : base, "BacaKomik", revalidate), page);
+    if (data.items.length) return data;
+    if (page === 1) throw new UpstreamError("Katalog BacaKomik kosong.", 502);
+    const first = parse(await fetchText(base, "BacaKomik", revalidate), 1);
+    return { items: [], hasNextPage: false, page, totalPages: first.totalPages ?? null };
+  } catch (error) {
+    if (page > 1 && error instanceof UpstreamError && error.status === 404) {
+      const first = parse(await fetchText(base, "BacaKomik", revalidate), 1);
+      if (first.totalPages != null && page > first.totalPages) {
+        return { items: [], hasNextPage: false, page, totalPages: first.totalPages ?? null };
+      }
+    }
+    throw error;
+  }
+}
+
+const COMBINED_PAGE_SIZE = 30;
+
+async function hiddenExcludedSlugs(hidden: ReadonlySet<string>): Promise<Set<string>> {
+  const excluded = new Set<string>();
+  if (!hidden.size) return excluded;
+  const settled = await Promise.allSettled(
+    [...hidden].map((slug) => fetchJson(`/genre/${encodeURIComponent(slug)}`, 1800)),
+  );
+  for (const result of settled) {
+    if (result.status !== "fulfilled") continue;
+    for (const item of normalizeList(result.value, 1).items) excluded.add(item.slug);
+  }
+  return excluded;
+}
+
+/**
+ * Kombinasi genre + tipe. Sumber tidak punya endpoint gabungan, jadi server
+ * memindai halaman genre BacaKomik berurutan, menyaring typeflag tiap kartu,
+ * dan mengisi halaman gabungan sampai penuh plus satu bukti halaman
+ * berikutnya. Total hanya dilaporkan bila seluruh halaman genre habis
+ * dipindai, selain itu null, tidak dikarang. Hasil selalu tipe yang diminta.
+ */
+async function combinedCatalog(
+  genre: string,
+  type: string,
+  page: number,
+  hidden: ReadonlySet<string>,
+): Promise<CatalogResponse> {
+  const wantedType = type.toLowerCase();
+  const target = page * COMBINED_PAGE_SIZE + 1;
+  const excluded = await hiddenExcludedSlugs(hidden);
+  const matches: ComicItem[] = [];
+  const seen = new Set<string>();
+  let sourcePage = 1;
+  let sourceTotal: number | null = null;
+  let exhausted = false;
+
+  while (matches.length < target && !exhausted && sourcePage <= 250) {
+    const batchEnd: number = sourceTotal === null ? sourcePage + 5 : Math.min(sourcePage + 5, sourceTotal);
+    if (batchEnd < sourcePage) break;
+    const pages: number[] = Array.from({ length: batchEnd - sourcePage + 1 }, (_, i) => sourcePage + i);
+    const settled = await Promise.allSettled(pages.map((p) => directCatalog("genre", genre, p)));
+    let anySuccess = false;
+    for (const result of settled) {
+      if (result.status !== "fulfilled") continue;
+      anySuccess = true;
+      if (result.value.totalPages != null) sourceTotal = result.value.totalPages;
+      if (!result.value.items.length) exhausted = true;
+      for (const item of result.value.items) {
+        if (item.type?.toLowerCase() !== wantedType) continue;
+        if (excluded.has(item.slug) || seen.has(item.slug)) continue;
+        seen.add(item.slug);
+        matches.push(item);
+      }
+    }
+    if (!anySuccess) {
+      if (sourcePage === 1) return { items: [], hasNextPage: false, page, totalPages: 0 };
+      exhausted = true;
+      break;
+    }
+    sourcePage = batchEnd + 1;
+    if (sourceTotal !== null && sourcePage > sourceTotal) exhausted = true;
+  }
+
+  const totalPages = exhausted ? Math.ceil(matches.length / COMBINED_PAGE_SIZE) : null;
+  return {
+    items: matches.slice((page - 1) * COMBINED_PAGE_SIZE, page * COMBINED_PAGE_SIZE),
+    hasNextPage: matches.length > page * COMBINED_PAGE_SIZE,
+    page,
+    totalPages,
+  };
+}
 
 export async function getCatalog(
   kind: CatalogKind,
@@ -98,17 +216,20 @@ export async function getCatalog(
   page: number,
   stage: "primary" | "full" = "full",
   hidden: ReadonlySet<string> = new Set(),
+  typeFilter: string | null = null,
 ): Promise<CatalogResponse> {
   if (kind === "genre" && hidden.has(value)) return { items: [], hasNextPage: false, page };
   if (isFixtureMode()) {
-    const data = fixtureCatalog(kind, value);
+    const data = fixtureCatalog(kind, value, page, typeFilter);
     return { ...data, items: filterByGenre(data.items, hidden) };
   }
   const pageQs = page > 1 ? `?page=${page}` : "";
   let data: CatalogResponse;
   switch (kind) {
     case "latest":
-      data = normalizeList(await fetchJson(`/latest${pageQs}`, 300), page);
+      data = await directCatalog(kind, value, page).catch(async () =>
+        normalizeList(await fetchJson(`/latest${pageQs}`, 300), page),
+      );
       break;
     case "populer":
       data = normalizeList(await fetchJson(`/populer${pageQs}`, 3600), page);
@@ -117,10 +238,16 @@ export async function getCatalog(
       data = normalizeList(await fetchJson(`/recomen`, 3600), page);
       break;
     case "genre":
-      data = normalizeList(await fetchJson(`/genre/${encodeURIComponent(value)}${pageQs}`, 1800), page);
+      data = typeFilter
+        ? await combinedCatalog(value, typeFilter, page, hidden)
+        : await directCatalog(kind, value, page).catch(async () =>
+            normalizeList(await fetchJson(`/genre/${encodeURIComponent(value)}${pageQs}`, 1800), page),
+          );
       break;
     case "type":
-      data = normalizeList(await fetchJson(`/only/${encodeURIComponent(value)}${pageQs}`, 1800), page);
+      data = await directCatalog(kind, value, page).catch(async () =>
+        normalizeList(await fetchJson(`/only/${encodeURIComponent(value)}${pageQs}`, 1800), page),
+      );
       break;
     case "search": {
       const primary = normalizeList(await fetchJson(`/search/${encodeURIComponent(value)}`, 900), page);
@@ -140,14 +267,7 @@ async function applyHiddenGenres(data: CatalogResponse, hidden: ReadonlySet<stri
   let items = filterByGenre(data.items, hidden);
   const unknown = items.filter((i) => !i.genres.length && (i.source ?? "bacakomik") === "bacakomik");
   if (unknown.length) {
-    const settled = await Promise.allSettled(
-      [...hidden].map((slug) => fetchJson(`/genre/${encodeURIComponent(slug)}`, 1800)),
-    );
-    const excluded = new Set<string>();
-    for (const result of settled) {
-      if (result.status !== "fulfilled") continue;
-      for (const item of normalizeList(result.value, 1).items) excluded.add(item.slug);
-    }
+    const excluded = await hiddenExcludedSlugs(hidden);
     if (excluded.size) items = items.filter((i) => !excluded.has(i.slug));
   }
   return { ...data, items };
@@ -336,18 +456,18 @@ async function komikstationDetail(slug: string): Promise<ComicDetail> {
   };
 }
 
-async function fetchText(url: string): Promise<string> {
+async function fetchText(url: string, source = "Komiku", revalidate = 1800): Promise<string> {
   let res: Response;
   try {
     res = await fetch(url, {
       headers: { accept: "text/html", "user-agent": "Mozilla/5.0 MyBaca/1.0 (personal reader)" },
       signal: AbortSignal.timeout(8000),
-      next: { revalidate: 1800 },
+      next: { revalidate },
     });
   } catch {
-    throw new UpstreamError("Komiku tidak bisa dihubungi.");
+    throw new UpstreamError(`${source} tidak bisa dihubungi.`);
   }
-  if (!res.ok) throw new UpstreamError(`Komiku bermasalah (${res.status}).`, res.status === 404 ? 404 : 502);
+  if (!res.ok) throw new UpstreamError(`${source} bermasalah (${res.status}).`, res.status === 404 ? 404 : 502);
   const text = await res.text();
   return text.slice(0, 600_000);
 }

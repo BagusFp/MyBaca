@@ -59,4 +59,6 @@ export interface CatalogResponse {
   items: ComicItem[];
   hasNextPage: boolean;
   page: number;
+  /** Total halaman bila sumber membuktikannya, null bila tidak diketahui. */
+  totalPages?: number | null;
 }

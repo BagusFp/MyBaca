@@ -21,6 +21,10 @@ export async function GET(req: Request) {
   if (kind === "type" && !isValidType(value)) {
     return NextResponse.json({ error: "Tipe tidak dikenal." }, { status: 400 });
   }
+  const typeFilter = url.searchParams.get("type");
+  if (typeFilter !== null && (kind !== "genre" || !isValidType(typeFilter))) {
+    return NextResponse.json({ error: "Tipe tidak dikenal." }, { status: 400 });
+  }
   let cleanValue = value;
   if (kind === "search") {
     const q = cleanQuery(value);
@@ -30,7 +34,7 @@ export async function GET(req: Request) {
   try {
     const stage = url.searchParams.get("stage") === "primary" ? "primary" : "full";
     const hidden = parseHiddenParam(url.searchParams.get("hide"));
-    const data = await getCatalog(kind as CatalogKind, cleanValue, page, stage, hidden);
+    const data = await getCatalog(kind as CatalogKind, cleanValue, page, stage, hidden, typeFilter);
     return NextResponse.json(data, {
       headers: { "Cache-Control": "private, max-age=60, stale-while-revalidate=600" },
     });

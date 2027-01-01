@@ -60,17 +60,49 @@ export const fixtureItems: ComicItem[] = [
   }),
 ];
 
-export function fixtureCatalog(kind: string, query?: string): CatalogResponse {
+export function fixtureCatalog(kind: string, query?: string, page = 1, typeFilter?: string | null): CatalogResponse {
   let items = fixtureItems;
   if (kind === "search" && query) {
     const q = query.toLowerCase();
     items = fixtureItems.filter((i) => i.title.toLowerCase().includes(q) || i.slug.includes(q.replace(/\s+/g, "-")));
+    return { items, hasNextPage: false, page: 1, totalPages: 1 };
+  }
+  if (kind === "genre" && query && typeFilter) {
+    const totalPages = 12;
+    if (page > totalPages) return { items: [], hasNextPage: false, page, totalPages };
+    const genreName = query.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+    const typeName = typeFilter[0].toUpperCase() + typeFilter.slice(1);
+    const pageItems = fixtureItems.slice(0, 6).map((i, index) => ({
+      ...i,
+      title: `${genreName} ${typeName} ${index + 1} Halaman ${page}`,
+      type: typeName,
+      genres: [genreName],
+    }));
+    return { items: pageItems, hasNextPage: page < totalPages, page, totalPages };
   }
   if (kind === "genre" && query) {
     const wanted = query.toLowerCase();
     items = fixtureItems.filter((i) => i.genres.some((g) => g.toLowerCase().replace(/[^a-z0-9]+/g, "-") === wanted));
   }
-  return { items, hasNextPage: false, page: 1 };
+  if (kind === "type" && query) {
+    items = fixtureItems.filter((i) => i.type?.toLowerCase() === query.toLowerCase());
+  }
+  if (kind === "latest" || kind === "genre" || kind === "type") {
+    const totalPages = 12;
+    if (page > totalPages) return { items: [], hasNextPage: false, page, totalPages };
+    if (page > 1) {
+      const base = items[0] ?? fixtureItems[0];
+      const rotated = [...fixtureItems.slice(page % fixtureItems.length), ...fixtureItems.slice(0, page % fixtureItems.length)];
+      const pageItems = [base, ...rotated.filter((i) => i.slug !== base.slug).slice(0, 5)].map((i, index) => ({
+        ...i,
+        title: index === 0 ? `${base.title} Halaman ${page}` : `${i.title} Halaman ${page}`,
+        genres: base.genres,
+      }));
+      return { items: pageItems, hasNextPage: page < totalPages, page, totalPages };
+    }
+    return { items, hasNextPage: true, page, totalPages };
+  }
+  return { items, hasNextPage: false, page: 1, totalPages: 1 };
 }
 
 export function fixtureDetail(slug: string): ComicDetail | null {
