@@ -119,8 +119,7 @@ img { display: block; }
 .btn.ghost { background: var(--card-2); border: 1px solid var(--border); }
 .btn:disabled { opacity: .4; cursor: default; }
 
-.filter-row { display: flex; gap: 8px; overflow-x: auto; padding: 4px 2px 10px; scrollbar-width: none; }
-.filter-row::-webkit-scrollbar { display: none; }
+.filter-row { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 2px 10px; }
 
 .pagination { margin-top: 24px; display: grid; gap: 12px; justify-items: center; }
 .pagination-info { margin: 0; color: var(--muted); font-size: 14px; }
@@ -218,17 +217,12 @@ img { display: block; }
 .chapter-search:focus { border-color: var(--accent); }
 
 .filter-label { margin: 14px 2px 2px; color: var(--muted); font-size: 13px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
-.genre-scroll-wrap { display: flex; align-items: center; gap: 6px; }
-.genre-scroll { flex: 1; min-width: 0; cursor: grab; scrollbar-width: thin; }
-.genre-scroll:active { cursor: grabbing; }
-.genre-scroll::-webkit-scrollbar { display: block; height: 6px; }
-.genre-scroll::-webkit-scrollbar-thumb { background: #3a3a3a; border-radius: 999px; }
-.genre-arrow {
-  display: none; flex: none; width: 34px; height: 34px; border-radius: 50%;
-  border: 1px solid var(--border); background: var(--card-2); color: var(--text);
-  font-size: 22px; line-height: 1; align-items: center; justify-content: center;
-}
-.genre-arrow:disabled { opacity: .35; cursor: default; }
+.genre-grid-wrap { padding: 4px 2px 10px; }
+.genre-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+.genre-grid-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.genre-toggle { color: var(--accent); border-color: var(--accent-dark); font-weight: 700; }
+/* Ringkas di HP sekitar dua baris, di PC genre utama tampil semua. */
+.genre-primary-late { display: none; }
 @media (min-width: 700px) {
-  .genre-arrow { display: inline-flex; }
+  .genre-primary-late { display: inline-block; }
 }

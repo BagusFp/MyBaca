@@ -1,15 +1,16 @@
-// Daftar genre gabungan dari label yang benar-benar muncul di sumber MyBaca:
-// whitelist lama, daftar genre BacaKomik via Sanka, daftar genre
-// Komikstation, dan label detail Kiryuu/Komiku. Label sampah BacaKomik
-// seperti "2026", "Actio", "Life", dan genre gabungan tidak dimasukkan.
+// Daftar genre yang terbukti punya isi di katalog genre BacaKomik.
+// Audit 2027-01-01 ke halaman pertama tiap genre, termasuk genre sensitif:
+// 56 genre berisi, 9 genre kosong dihapus karena BacaKomik 404 dan
+// Sanka 500, yaitu 4-Koma, Academy, Adaptation, Age Gap, Animals,
+// Anthology, Apocalypse, Cooking, dan Oneshot. Label sampah seperti
+// "2026", "Actio", "Life", dan genre gabungan juga tidak dimasukkan.
 export const GENRES = [
-  "4-Koma", "Academy", "Action", "Adaptation", "Adult", "Adventure", "Age Gap",
-  "Animals", "Anthology", "Apocalypse", "Comedy", "Cooking", "Crime", "Demons",
+  "Action", "Adult", "Adventure", "Comedy", "Crime", "Demons",
   "Doujinshi", "Drama", "Ecchi", "Fantasy", "Game", "Gender Bender", "Genderswap",
   "Girls' Love", "Harem", "Historical", "Horror", "Isekai", "Josei", "Loli",
   "Lolicon", "Magic", "Magical Girls", "Martial Arts", "Mature", "Mecha",
   "Medical", "Military", "Monster Girls", "Monsters", "Music", "Mystery", "Ninja",
-  "Oneshot", "Philosophical", "Psychological", "Reincarnation", "Romance",
+  "Philosophical", "Psychological", "Reincarnation", "Romance",
   "School", "School Life", "Sci-fi", "Seinen", "Shotacon", "Shoujo", "Shoujo Ai",
   "Shounen", "Shounen Ai", "Slice of Life", "Smut", "Sports", "Superhero",
   "Supernatural", "Thriller", "Tragedy", "Wuxia", "Yaoi", "Yuri",

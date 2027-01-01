@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense, useEffect, useRef, useState, type FormEvent, type PointerEvent, type ReactNode } from "react";
+import { Suspense, useState, type FormEvent } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import ComicCard, { CardSkeletons, Reveal } from "@/components/ComicCard";
 import { smoothScrollTop, useCachedFetch, useHiddenGenres } from "@/lib/client";
@@ -97,116 +97,79 @@ function Pagination({
   );
 }
 
-function GenreScroller({ activeSlug, children }: { activeSlug: string | null; children: ReactNode }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const drag = useRef<{ startX: number; startScroll: number; moved: boolean } | null>(null);
-  const suppressClick = useRef(false);
-  const [canLeft, setCanLeft] = useState(false);
-  const [canRight, setCanRight] = useState(false);
+const PRIMARY_GENRES = [
+  "Action", "Adventure", "Comedy", "Drama", "Fantasy", "Historical",
+  "Horror", "Isekai", "Martial Arts", "Mystery", "Psychological",
+  "Reincarnation", "Romance", "School Life", "Sci-fi", "Seinen",
+  "Shounen", "Slice of Life", "Supernatural", "Thriller",
+] as const;
 
-  function updateArrows() {
-    const el = ref.current;
-    if (!el) return;
-    setCanLeft(el.scrollLeft > 4);
-    setCanRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
-  }
+function GenreGrid({
+  activeSlug,
+  hidden,
+  onSelect,
+}: {
+  activeSlug: string | null;
+  hidden: string[];
+  onSelect: (slug: string | null) => void;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const visibleGenres = GENRES.filter((g) => !hidden.includes(genreSlug(g)));
+  const primary = PRIMARY_GENRES.filter((g) => visibleGenres.includes(g));
+  const rest = visibleGenres.filter((g) => !(PRIMARY_GENRES as readonly string[]).includes(g));
+  const ordered = [...primary, ...rest];
+  const activeName = activeSlug
+    ? visibleGenres.find((g) => genreSlug(g) === activeSlug) ?? null
+    : null;
+  // Ringkas: genre utama saja. Genre aktif yang jarang tetap tampil di depan
+  // sisanya supaya membuka URL langsung tidak kehilangan penanda aktif.
+  const collapsed = activeName && !primary.includes(activeName as (typeof PRIMARY_GENRES)[number])
+    ? [...primary, activeName]
+    : primary;
+  const shown = expanded ? ordered : collapsed;
 
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    updateArrows();
-    const onWheel = (event: WheelEvent) => {
-      if (el.scrollWidth <= el.clientWidth) return;
-      if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
-      event.preventDefault();
-      el.scrollLeft += event.deltaY;
-    };
-    el.addEventListener("wheel", onWheel, { passive: false });
-    window.addEventListener("resize", updateArrows);
-    return () => {
-      el.removeEventListener("wheel", onWheel);
-      window.removeEventListener("resize", updateArrows);
-    };
-  }, [children]);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || !activeSlug) return;
-    el.querySelector<HTMLElement>(`[data-genre-slug="${activeSlug}"]`)?.scrollIntoView({
-      block: "nearest",
-      inline: "center",
-    });
-    updateArrows();
-  }, [activeSlug]);
-
-  function scrollByPage(direction: 1 | -1) {
-    const el = ref.current;
-    if (!el) return;
-    el.scrollBy({ left: direction * Math.max(240, el.clientWidth * 0.8), behavior: "smooth" });
-  }
-
-  function onPointerDown(event: PointerEvent<HTMLDivElement>) {
-    if (event.pointerType !== "mouse") return;
-    const el = ref.current;
-    if (!el) return;
-    drag.current = { startX: event.clientX, startScroll: el.scrollLeft, moved: false };
-  }
-
-  function onPointerMove(event: PointerEvent<HTMLDivElement>) {
-    const el = ref.current;
-    const state = drag.current;
-    if (!el || !state || event.pointerType !== "mouse") return;
-    const dx = event.clientX - state.startX;
-    if (Math.abs(dx) > 6) state.moved = true;
-    if (state.moved) el.scrollLeft = state.startScroll - dx;
-  }
-
-  function endDrag() {
-    if (drag.current?.moved) suppressClick.current = true;
-    drag.current = null;
-    updateArrows();
+  function choose(slug: string | null) {
+    onSelect(slug);
+    setExpanded(false);
   }
 
   return (
-    <div className="genre-scroll-wrap">
-      <button
-        type="button"
-        className="genre-arrow"
-        aria-label="Geser genre ke kiri"
-        disabled={!canLeft}
-        onClick={() => scrollByPage(-1)}
-      >
-        ‹
-      </button>
-      <div
-        ref={ref}
-        className="filter-row genre-scroll"
-        aria-label="Filter genre"
-        data-testid="genre-scroll"
-        onScroll={updateArrows}
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={endDrag}
-        onPointerLeave={endDrag}
-        onClickCapture={(event) => {
-          if (suppressClick.current) {
-            event.preventDefault();
-            event.stopPropagation();
-            suppressClick.current = false;
-          }
-        }}
-      >
-        {children}
+    <div className="genre-grid-wrap">
+      <div className="genre-grid" aria-label="Filter genre" data-testid="genre-grid">
+        <button
+          type="button"
+          className={`chip${activeSlug === null ? " active" : ""}`}
+          onClick={() => choose(null)}
+        >
+          Semua Genre
+        </button>
+        {shown.map((g, index) => {
+          const slug = genreSlug(g);
+          const latePrimary = !expanded && index >= 8 && slug !== activeSlug;
+          return (
+            <button
+              key={slug}
+              type="button"
+              data-genre-slug={slug}
+              className={`chip${activeSlug === slug ? " active" : ""}${latePrimary ? " genre-primary-late" : ""}`}
+              onClick={() => choose(slug)}
+            >
+              {g}
+            </button>
+          );
+        })}
       </div>
-      <button
-        type="button"
-        className="genre-arrow"
-        aria-label="Geser genre ke kanan"
-        disabled={!canRight}
-        onClick={() => scrollByPage(1)}
-      >
-        ›
-      </button>
+      <div className="genre-grid-actions">
+        <button
+          type="button"
+          className="chip genre-toggle"
+          aria-expanded={expanded}
+          onClick={() => setExpanded((value) => !value)}
+        >
+          {expanded ? "Tutup Genre" : "Lihat Semua Genre"}
+        </button>
+        <Link href="/akun#genre" className="chip">Sensitive Content</Link>
+      </div>
     </div>
   );
 }
@@ -288,32 +251,11 @@ function KomikInner() {
             ))}
           </div>
           <p className="filter-label">Genre</p>
-          <GenreScroller activeSlug={activeGenre}>
-            <button
-              type="button"
-              className={`chip${activeGenre === null ? " active" : ""}`}
-              onClick={() => navigate({ genre: null, page: 1 })}
-            >
-              Semua Genre
-            </button>
-            {GENRES.filter((g) => !hidden.includes(genreSlug(g))).map((g) => {
-              const slug = genreSlug(g);
-              return (
-                <button
-                  key={slug}
-                  type="button"
-                  data-genre-slug={slug}
-                  className={`chip${activeGenre === slug ? " active" : ""}`}
-                  onClick={() => navigate({ genre: slug, page: 1 })}
-                >
-                  {g}
-                </button>
-              );
-            })}
-          </GenreScroller>
-          <div className="filter-row">
-            <Link href="/akun#genre" className="chip">Sensitive Content</Link>
-          </div>
+          <GenreGrid
+            activeSlug={activeGenre}
+            hidden={hidden}
+            onSelect={(slug) => navigate({ genre: slug, page: 1 })}
+          />
         </>
       ) : null}
       {loading ? <CardSkeletons /> : null}

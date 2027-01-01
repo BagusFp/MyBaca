@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_HIDDEN_SLUGS,
+  GENRES,
+  GENRE_SLUGS,
   canonicalGenres,
   filterByGenre,
   genreSlugsOf,
@@ -23,6 +25,17 @@ describe("pengaturan genre", () => {
     }
     for (const slug of ["action", "romance", "historical", "josei", "seinen"]) {
       expect(DEFAULT_HIDDEN_SLUGS).not.toContain(slug);
+    }
+  });
+
+  it("genre kosong hasil audit tidak ada di whitelist, yang sedikit tetap ada", () => {
+    expect(GENRES).toHaveLength(56);
+    for (const slug of ["4-koma", "academy", "adaptation", "age-gap", "animals", "anthology", "apocalypse", "cooking", "oneshot"]) {
+      expect(GENRE_SLUGS.has(slug)).toBe(false);
+    }
+    // Isinya sedikit tapi terbukti ada, jadi dipertahankan.
+    for (const slug of ["game", "genderswap", "loli", "monster-girls", "ninja", "yaoi", "wuxia"]) {
+      expect(GENRE_SLUGS.has(slug)).toBe(true);
     }
   });
 

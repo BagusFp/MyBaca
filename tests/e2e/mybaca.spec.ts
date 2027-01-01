@@ -184,6 +184,13 @@ test("sensitive content: satu tombol, mati default, bisa dinyalakan dan bertahan
   await expect(page.getByText("Contoh Yaoi Tersembunyi").first()).toBeVisible();
   await expect(page.getByText("Contoh Ecchi Tersembunyi").first()).toBeVisible();
 
+  await page.goto("/komik");
+  await page.getByRole("button", { name: "Lihat Semua Genre", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Yaoi", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Yuri", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Tutup Genre", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Yaoi", exact: true })).toHaveCount(0);
+
   await page.goto("/akun");
   await page.getByRole("switch", { name: "Sensitive Content" }).click();
   await expect(page.getByRole("switch", { name: "Sensitive Content" })).toHaveAttribute("aria-checked", "false");
@@ -263,38 +270,29 @@ test("nomor halaman, lompat halaman, dan posisi bertahan dari detail", async ({ 
   await expect(page.getByText("Halaman 3 dari 12")).toBeVisible();
 });
 
-test("desktop: genre bisa digeser sampai akhir dan filter tipe+genre bergabung", async ({ page }) => {
+test("desktop: grid genre buka-tutup tanpa scroll dan filter tipe+genre bergabung", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/komik");
-  const scroller = page.getByTestId("genre-scroll");
-  await expect(scroller).toBeVisible();
-  await expect(page.getByRole("button", { name: "Geser genre ke kanan" })).toBeVisible();
-  const overflow = await scroller.evaluate((el) => el.scrollWidth > el.clientWidth);
-  expect(overflow).toBe(true);
+  const grid = page.getByTestId("genre-grid");
+  await expect(grid).toBeVisible();
+  await expect(page.getByTestId("genre-scroll")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Geser genre/ })).toHaveCount(0);
+  const noHorizontalScroll = await grid.evaluate(
+    (el) => el.scrollWidth <= el.clientWidth + 1 && getComputedStyle(el).overflowX !== "auto" && getComputedStyle(el).overflowX !== "scroll",
+  );
+  expect(noHorizontalScroll).toBe(true);
+  await expect(page.getByRole("button", { name: "Wuxia", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Yaoi", exact: true })).toHaveCount(0);
 
-  const box = await scroller.boundingBox();
-  if (!box) throw new Error("genre scroller tidak punya bounding box");
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await page.mouse.wheel(0, 1600);
-  await expect.poll(async () => scroller.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
-
-  for (let i = 0; i < 8; i++) {
-    const right = page.getByRole("button", { name: "Geser genre ke kanan" });
-    if (await right.isDisabled()) break;
-    await right.click();
-    await page.waitForTimeout(350);
-  }
+  await page.getByRole("button", { name: "Lihat Semua Genre", exact: true }).click();
   const wuxia = page.getByRole("button", { name: "Wuxia", exact: true });
   await expect(wuxia).toBeVisible();
-  const reachable = await wuxia.evaluate((el) => {
-    const parent = el.parentElement;
-    if (!parent) return false;
-    const a = el.getBoundingClientRect();
-    const b = parent.getBoundingClientRect();
-    return a.left >= b.left - 1 && a.right <= b.right + 1;
-  });
-  expect(reachable).toBe(true);
-  await expect(page.getByRole("button", { name: "Yaoi", exact: true })).toHaveCount(0);
+  await wuxia.click();
+  await expect(page).toHaveURL(/genre=wuxia/);
+  // Memilih genre menutup grid, genre aktif tetap tampil.
+  await expect(page.getByRole("button", { name: "Lihat Semua Genre", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Wuxia", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Crime", exact: true })).toHaveCount(0);
 
   await page.goto("/komik");
   await page.getByRole("button", { name: "Manhwa", exact: true }).click();
@@ -318,18 +316,26 @@ test("desktop: genre bisa digeser sampai akhir dan filter tipe+genre bergabung",
   await expect(cards.first()).toContainText("Halaman 2");
 });
 
-test("HP: genre terakhir terjangkau dan kombinasi filter bertahan", async ({ page }) => {
+test("HP: grid genre tanpa scroll, genre aktif dan terakhir terjangkau", async ({ page }) => {
   await page.goto("/komik?genre=wuxia&type=manhwa&page=2");
   await expect(page.getByText("Halaman 2 dari 12")).toBeVisible();
   await expect(page.getByTestId("comic-card").first()).toContainText("Wuxia Manhwa");
-  const scroller = page.getByTestId("genre-scroll");
-  const activeReachable = await page.getByRole("button", { name: "Wuxia", exact: true }).evaluate((el) => {
-    const parent = el.parentElement;
-    if (!parent) return false;
-    const a = el.getBoundingClientRect();
-    const b = parent.getBoundingClientRect();
-    return a.left >= b.left - 1 && a.right <= b.right + 1;
-  });
-  expect(activeReachable).toBe(true);
-  await expect.poll(async () => scroller.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+  const grid = page.getByTestId("genre-grid");
+  await expect(grid).toBeVisible();
+  await expect(page.getByTestId("genre-scroll")).toHaveCount(0);
+  const noHorizontalScroll = await grid.evaluate(
+    (el) => el.scrollWidth <= el.clientWidth + 1 && getComputedStyle(el).overflowX !== "auto" && getComputedStyle(el).overflowX !== "scroll",
+  );
+  expect(noHorizontalScroll).toBe(true);
+  // URL langsung genre jarang: aktif tetap tampil walau grid tertutup.
+  await expect(page.getByRole("button", { name: "Wuxia", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Crime", exact: true })).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Lihat Semua Genre", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Crime", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Wuxia", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Tutup Genre", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Crime", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Wuxia", exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/genre=wuxia.*type=manhwa.*page=2/);
 });
