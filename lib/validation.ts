@@ -18,8 +18,17 @@ export function isValidChapterSlug(value: string): boolean {
  */
 export function isChapterOfComic(slug: string, chapterSlug: string): boolean {
   if (!isValidSlug(slug) || !isValidChapterSlug(chapterSlug)) return false;
+  const chapterBase = chapterSlug.replace(/-chapter-[^-]+(?:-\d+)?(?:-end)?$/, "");
   const bases = new Set([slug, slug.replace(/^\d+-/, "")]);
-  return [...bases].some((base) => base && chapterSlug.startsWith(`${base}-chapter-`));
+  // Sebagian judul slug katalognya pendek, slug chapternya memakai judul
+  // lengkap dengan subjudul, misalnya "shangri-la-frontier" dan
+  // "shangri-la-frontier-kusoge-hunter-...-chapter-291". Kebalikannya juga
+  // bisa terjadi. Keduanya sah selama yang satu awalan utuh yang lain.
+  return [...bases].some(
+    (base) =>
+      base &&
+      (chapterBase === base || chapterBase.startsWith(`${base}-`) || base.startsWith(`${chapterBase}-`)),
+  );
 }
 
 export function cleanQuery(value: string): string | null {

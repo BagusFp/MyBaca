@@ -72,6 +72,13 @@ describe("validasi input", () => {
     // Chapter judul lain tetap ditolak.
     expect(isChapterOfComic("883432-eleceed", "solo-leveling-chapter-10")).toBe(false);
     expect(isChapterOfComic("eleceed", "eleceedx-chapter-1")).toBe(false);
+    // Slug katalog pendek, slug chapter memakai subjudul lengkap.
+    expect(
+      isChapterOfComic(
+        "shangri-la-frontier",
+        "shangri-la-frontier-kusoge-hunter-kamige-ni-idoman-to-su-chapter-291",
+      ),
+    ).toBe(true);
     expect(isChapterOfComic("../etc", "eleceed-chapter-1")).toBe(false);
   });
   it("query, genre, page, next", () => {
