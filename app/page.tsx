@@ -3,14 +3,18 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import ComicCard, { CardSkeletons, Reveal } from "@/components/ComicCard";
-import { getHistory, useCachedFetch, type HistoryEntry } from "@/lib/client";
+import { getHistory, useCachedFetch, useHiddenGenres, type HistoryEntry } from "@/lib/client";
+import { filterByGenre } from "@/lib/genres";
 import type { CatalogResponse } from "@/lib/types";
 
 function Section({ title, kind }: { title: string; kind: string }) {
+  const hidden = useHiddenGenres();
+  const hide = hidden.join(",");
   const { data, error, loading, refreshing } = useCachedFetch<CatalogResponse>(
-    `catalog:${kind}`,
-    `/api/catalog?kind=${kind}`,
+    `catalog:${kind}:${hide}`,
+    `/api/catalog?kind=${kind}&hide=${encodeURIComponent(hide)}`,
   );
+  const items = data ? filterByGenre(data.items, new Set(hidden)) : [];
   return (
     <section>
       <h2 className="section-title">
@@ -20,7 +24,7 @@ function Section({ title, kind }: { title: string; kind: string }) {
       {error && !data ? <div className="notice">{error}</div> : null}
       {data ? (
         <div className="card-list">
-          {data.items.slice(0, 12).map((item, i) => (
+          {items.slice(0, 12).map((item, i) => (
             <Reveal key={item.slug} index={i}>
               <ComicCard item={item} />
             </Reveal>
@@ -48,7 +52,7 @@ export default function HomePage() {
           <div className="card-list">
             {history.map((h, i) => (
               <Reveal key={h.slug} index={i}>
-                <Link href={`/baca/${h.slug}/${h.chapterSlug}`} className="card">
+                <Link href={`/baca/${h.slug}/${h.chapterSlug}?source=${h.source ?? "bacakomik"}`} className="card">
                   <div className="card-cover">
                     {h.cover ? (
                       // eslint-disable-next-line @next/next/no-img-element

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getDetail, UpstreamError } from "@/lib/upstream";
 import { isValidSlug } from "@/lib/validation";
+import type { SourceId } from "@/lib/types";
 import { rateLimited } from "@/lib/ratelimit";
 
 export async function GET(req: Request, ctx: { params: Promise<{ slug: string }> }) {
@@ -8,7 +9,11 @@ export async function GET(req: Request, ctx: { params: Promise<{ slug: string }>
   const { slug } = await ctx.params;
   if (!isValidSlug(slug)) return NextResponse.json({ error: "Slug tidak valid." }, { status: 400 });
   try {
-    const data = await getDetail(slug);
+    const sourceParam = new URL(req.url).searchParams.get("source");
+    const source = (["bacakomik", "kiryuu", "komikstation", "komiku"].includes(sourceParam ?? "")
+      ? sourceParam
+      : undefined) as SourceId | undefined;
+    const data = await getDetail(slug, source);
     return NextResponse.json(data, {
       headers: { "Cache-Control": "private, max-age=300, stale-while-revalidate=3600" },
     });

@@ -68,8 +68,7 @@ export async function GET(req: Request) {
       continue;
     }
     if (!res.ok || !res.body) return new Response("Gambar tidak ditemukan.", { status: 502 });
-    const type = (res.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
-    if (!ALLOWED_TYPES.has(type)) return new Response("Tipe file bukan gambar.", { status: 415 });
+    const headerType = (res.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
     const length = Number(res.headers.get("content-length") || 0);
     if (length > MAX_BYTES) return new Response("Gambar terlalu besar.", { status: 413 });
 
@@ -92,6 +91,11 @@ export async function GET(req: Request) {
       body.set(c, offset);
       offset += c.byteLength;
     }
+    // Sebagian CDN gambar (misalnya cdn.uqni.net dari Kiryuu) mengirim
+    // application/octet-stream untuk JPEG asli. Kenali dari magic bytes,
+    // jangan percaya ekstensi atau header saja.
+    const type = ALLOWED_TYPES.has(headerType) ? headerType : sniffImageType(body);
+    if (!type) return new Response("Tipe file bukan gambar.", { status: 415 });
     return new Response(body, {
       headers: {
         "Content-Type": type,
@@ -102,4 +106,14 @@ export async function GET(req: Request) {
     });
   }
   return new Response("Terlalu banyak redirect gambar.", { status: 502 });
+}
+
+function sniffImageType(body: Uint8Array): string | null {
+  if (body.length >= 3 && body[0] === 0xff && body[1] === 0xd8 && body[2] === 0xff) return "image/jpeg";
+  if (body.length >= 8 && body[0] === 0x89 && body[1] === 0x50 && body[2] === 0x4e && body[3] === 0x47) return "image/png";
+  if (body.length >= 6 && body[0] === 0x47 && body[1] === 0x49 && body[2] === 0x46) return "image/gif";
+  const ascii = (from: number, to: number) => String.fromCharCode(...body.slice(from, to));
+  if (body.length >= 12 && ascii(0, 4) === "RIFF" && ascii(8, 12) === "WEBP") return "image/webp";
+  if (body.length >= 12 && ascii(4, 8) === "ftyp" && ["avif", "avis"].includes(ascii(8, 12))) return "image/avif";
+  return null;
 }

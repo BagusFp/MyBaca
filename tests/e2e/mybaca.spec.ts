@@ -146,3 +146,80 @@ test("proxy gambar menolak token palsu dan host internal", async ({ page, reques
   const raw = await request.get("/api/image?url=https://127.0.0.1/admin");
   expect(raw.status()).toBe(403);
 });
+
+test("search gabungan menemukan Arelyn dari sumber cadangan dan bisa dibaca", async ({ page }) => {
+  await page.goto("/komik?q=arelyn");
+  await expect(page.getByTestId("comic-card").first()).toContainText("Arelyn Is Sick and Tired");
+  await page.getByTestId("comic-card").first().click();
+  await expect(page).toHaveURL(/source=kiryuu/);
+  await expect(page.getByRole("heading", { name: /Arelyn/ })).toBeVisible();
+  await expect(page.getByText(/kiryuu · Chapter 92/)).toBeVisible();
+  await page.getByRole("link", { name: "Chapter Terbaru" }).click();
+  await expect(page).toHaveURL(/chapter-92.*source=kiryuu/);
+  await expect(page.getByAltText("Halaman 1", { exact: true })).toBeVisible();
+});
+
+test("pengaturan genre: sensitif mati default, bisa dinyalakan dan bertahan", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByText("Contoh Yaoi Tersembunyi")).toHaveCount(0);
+  await expect(page.getByText("Contoh Ecchi Tersembunyi")).toHaveCount(0);
+
+  await page.goto("/komik");
+  await expect(page.getByRole("button", { name: "Yaoi", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Historical", exact: true })).toBeVisible();
+
+  await page.getByRole("link", { name: /Akun/ }).click();
+  await expect(page.getByRole("heading", { name: "Pengaturan" })).toBeVisible();
+  const yaoi = page.getByRole("switch", { name: "Genre Yaoi" });
+  await expect(yaoi).toHaveAttribute("aria-checked", "false");
+  await yaoi.click();
+  await expect(yaoi).toHaveAttribute("aria-checked", "true");
+
+  await page.reload();
+  await expect(page.getByRole("switch", { name: "Genre Yaoi" })).toHaveAttribute("aria-checked", "true");
+
+  await page.goto("/");
+  await expect(page.getByText("Contoh Yaoi Tersembunyi").first()).toBeVisible();
+  await expect(page.getByText("Contoh Ecchi Tersembunyi")).toHaveCount(0);
+
+  await page.goto("/akun");
+  await page.getByRole("button", { name: "Reset Genre ke Default" }).click();
+  await expect(page.getByRole("switch", { name: "Genre Yaoi" })).toHaveAttribute("aria-checked", "false");
+  await page.goto("/");
+  await expect(page.getByText("Contoh Yaoi Tersembunyi")).toHaveCount(0);
+});
+
+test("rentang chapter dan cari chapter awal serta desimal", async ({ page }) => {
+  await page.goto("/komik/883432-eleceed");
+  await expect(page.getByRole("heading", { name: /Eleceed/ })).toBeVisible();
+  await expect(page.getByText("Daftar Chapter (426)")).toBeVisible();
+  // Rentang terbaru terbuka default, chapter awal belum dirender.
+  await expect(page.getByRole("link", { name: /^Chapter 426( |$)/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^Chapter 1( |$)/ })).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Chapter Awal", exact: true }).click();
+  await expect(page.getByRole("link", { name: /^Chapter 1( |$)/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^Chapter 50( |$)/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^Chapter 426( |$)/ })).toHaveCount(0);
+
+  await page.getByRole("button", { name: "101-150", exact: true }).click();
+  await expect(page.getByRole("link", { name: /^Chapter 150( |$)/ })).toBeVisible();
+
+  await page.getByLabel("Cari chapter").fill("3");
+  await expect(page.getByRole("link", { name: /^Chapter 3( |$)/ })).toBeVisible();
+  await page.getByRole("link", { name: /^Chapter 3( |$)/ }).click();
+  await expect(page).toHaveURL(/eleceed-chapter-3/);
+  await expect(page.getByAltText("Halaman 1", { exact: true })).toBeVisible();
+
+  await page.goto(`/komik/${EVIL}`);
+  await page.getByLabel("Cari chapter").fill("124.5");
+  await expect(page.getByRole("link", { name: /^Chapter 124.5( |$)/ })).toBeVisible();
+  await page.getByRole("link", { name: /^Chapter 124.5( |$)/ }).click();
+  await expect(page).toHaveURL(/chapter-124-5/);
+  await expect(page.getByAltText("Halaman 1", { exact: true })).toBeVisible();
+
+  await page.goto(`/komik/${EVIL}`);
+  await page.getByLabel("Cari chapter").fill("122.5");
+  await expect(page.getByText(/Chapter persis tidak ada/)).toBeVisible();
+  await expect(page.getByRole("link", { name: /^Chapter 124( |$)/ })).toBeVisible();
+});

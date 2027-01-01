@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, use, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { saveHistory, smoothScrollBy, useCachedFetch } from "@/lib/client";
 import type { ChapterData, ComicDetail } from "@/lib/types";
 
@@ -18,17 +18,13 @@ function loadSetting<T>(key: string, fallback: T): T {
   }
 }
 
-export default function ReaderPage({
-  params,
-}: {
-  params: Promise<{ slug: string; chapterSlug: string }>;
-}) {
-  const { slug, chapterSlug } = use(params);
+function ReaderInner({ slug, chapterSlug }: { slug: string; chapterSlug: string }) {
+  const source = useSearchParams().get("source") ?? "bacakomik";
   const router = useRouter();
-  const detailQ = useCachedFetch<ComicDetail>(`detail:${slug}`, `/api/detail/${slug}`);
+  const detailQ = useCachedFetch<ComicDetail>(`detail:${source}:${slug}`, `/api/detail/${slug}?source=${source}`);
   const chapterQ = useCachedFetch<ChapterData>(
-    `chapter:${chapterSlug}`,
-    `/api/chapter/${slug}/${chapterSlug}`,
+    `chapter:${source}:${chapterSlug}`,
+    `/api/chapter/${slug}/${chapterSlug}?source=${source}`,
   );
   const detail = detailQ.data;
   const chapter = chapterQ.data;
@@ -70,8 +66,8 @@ export default function ReaderPage({
   }, [autoNext]);
 
   const goNext = useCallback(() => {
-    if (next) router.push(`/baca/${slug}/${next.chapterSlug}`);
-  }, [next, router, slug]);
+    if (next) router.push(`/baca/${slug}/${next.chapterSlug}?source=${source}`);
+  }, [next, router, slug, source]);
 
   useEffect(() => {
     let ticking = false;
@@ -100,6 +96,7 @@ export default function ReaderPage({
     const t = setTimeout(() => {
       saveHistory({
         slug,
+        source: detail.source,
         title: detail.title,
         cover: detail.cover,
         chapterSlug,
@@ -140,11 +137,11 @@ export default function ReaderPage({
       ? window.requestIdleCallback.bind(window)
       : (cb: () => void) => window.setTimeout(cb, 1200);
     const id = idle(() => {
-      fetch(`/api/chapter/${slug}/${next.chapterSlug}`)
+      fetch(`/api/chapter/${slug}/${next.chapterSlug}?source=${source}`)
         .then((r) => (r.ok ? r.json() : null))
         .then((json: ChapterData | null) => {
           try {
-            if (json) localStorage.setItem(`mybaca:cache:chapter:${next.chapterSlug}`, JSON.stringify(json));
+            if (json) localStorage.setItem(`mybaca:cache:chapter:${source}:${next.chapterSlug}`, JSON.stringify(json));
           } catch {}
           json?.images.slice(0, 4).forEach((src) => {
             const im = new Image();
@@ -156,7 +153,7 @@ export default function ReaderPage({
     return () => {
       if (window.cancelIdleCallback) window.cancelIdleCallback(id as number);
     };
-  }, [next, chapter, slug]);
+  }, [next, chapter, slug, source]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -185,7 +182,7 @@ export default function ReaderPage({
       <div className="reader" style={{ padding: 16 }}>
         <div className="notice">{chapterQ.error || detailQ.error || "Chapter tidak bisa dimuat."}</div>
         <p>
-          <Link className="btn ghost" href={`/komik/${slug}`}>Kembali ke Detail</Link>
+          <Link className="btn ghost" href={`/komik/${slug}?source=${source}`}>Kembali ke Detail</Link>
         </p>
       </div>
     );
@@ -219,7 +216,7 @@ export default function ReaderPage({
   return (
     <div className="reader" onPointerDown={onPointerDown} onPointerUp={onPointerUp}>
       <div className={`reader-toolbar top${toolbar ? "" : " hidden"}`}>
-        <Link href={`/komik/${slug}`} aria-label="Kembali ke detail">←</Link>
+        <Link href={`/komik/${slug}?source=${source}`} aria-label="Kembali ke detail">←</Link>
         <span className="reader-title">{detail.title}</span>
         <span className="reader-progress">{Math.round(progress * 100)}%</span>
       </div>
@@ -242,7 +239,7 @@ export default function ReaderPage({
         <span className="line" />
         <span>{isLatest ? "Chapter terbaru" : `Akhir Chapter ${chapter.number ?? ""}`}</span>
         {next ? (
-          <Link className="btn ghost" href={`/baca/${slug}/${next.chapterSlug}`}>
+          <Link className="btn ghost" href={`/baca/${slug}/${next.chapterSlug}?source=${source}`}>
             Chapter Berikutnya
           </Link>
         ) : null}
@@ -310,7 +307,7 @@ export default function ReaderPage({
 
       <div className={`reader-toolbar bottom${toolbar ? "" : " hidden"}`}>
         {prev ? (
-          <Link className="btn ghost" href={`/baca/${slug}/${prev.chapterSlug}`}>
+          <Link className="btn ghost" href={`/baca/${slug}/${prev.chapterSlug}?source=${source}`}>
             ← Sebelumnya
           </Link>
         ) : (
@@ -319,7 +316,7 @@ export default function ReaderPage({
         <select
           aria-label="Pilih chapter"
           value={chapterSlug}
-          onChange={(e) => router.push(`/baca/${slug}/${e.target.value}`)}
+          onChange={(e) => router.push(`/baca/${slug}/${e.target.value}?source=${source}`)}
         >
           {chapters.map((c) => (
             <option key={c.chapterSlug} value={c.chapterSlug}>
@@ -336,7 +333,7 @@ export default function ReaderPage({
           ⚙
         </button>
         {next ? (
-          <Link className="btn ghost" href={`/baca/${slug}/${next.chapterSlug}`}>
+          <Link className="btn ghost" href={`/baca/${slug}/${next.chapterSlug}?source=${source}`}>
             Berikutnya →
           </Link>
         ) : (
@@ -344,5 +341,18 @@ export default function ReaderPage({
         )}
       </div>
     </div>
+  );
+}
+
+export default function ReaderPage({
+  params,
+}: {
+  params: Promise<{ slug: string; chapterSlug: string }>;
+}) {
+  const { slug, chapterSlug } = use(params);
+  return (
+    <Suspense fallback={<div className="reader" style={{ padding: 16 }}><div className="skeleton" /></div>}>
+      <ReaderInner slug={slug} chapterSlug={chapterSlug} />
+    </Suspense>
   );
 }

@@ -55,9 +55,9 @@ export default function ComicCard({
 }) {
   return (
     <Link
-      href={`/komik/${item.slug}`}
+      href={`/komik/${item.slug}${item.source ? `?source=${item.source}` : ""}`}
       className="card"
-      onPointerDown={() => prefetchDetail(item.slug)}
+      onPointerDown={() => prefetchDetail(item.slug, item.source)}
       data-testid="comic-card"
     >
       <div className="card-cover">
@@ -70,6 +70,9 @@ export default function ComicCard({
       </div>
       <div className="card-body">
         <div className="card-title">{item.title}</div>
+        {item.source && item.source !== "bacakomik" ? (
+          <div className="meta"><FolderIcon />Sumber {item.source}</div>
+        ) : null}
         {item.type ? (
           <div className="meta"><FolderIcon />{item.type}</div>
         ) : null}

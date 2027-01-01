@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getCatalog, UpstreamError, type CatalogKind } from "@/lib/upstream";
 import { cleanQuery, isValidGenre, isValidType, parsePage } from "@/lib/validation";
 import { rateLimited } from "@/lib/ratelimit";
+import { parseHiddenParam } from "@/lib/genres";
 
 const KINDS = new Set(["latest", "populer", "recomen", "genre", "type", "search"]);
 
@@ -27,7 +28,9 @@ export async function GET(req: Request) {
     cleanValue = q;
   }
   try {
-    const data = await getCatalog(kind as CatalogKind, cleanValue, page);
+    const stage = url.searchParams.get("stage") === "primary" ? "primary" : "full";
+    const hidden = parseHiddenParam(url.searchParams.get("hide"));
+    const data = await getCatalog(kind as CatalogKind, cleanValue, page, stage, hidden);
     return NextResponse.json(data, {
       headers: { "Cache-Control": "private, max-age=60, stale-while-revalidate=600" },
     });

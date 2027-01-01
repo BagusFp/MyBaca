@@ -28,7 +28,7 @@ export default function LibraryPage() {
         <div className="card-list">
           {history.map((h, i) => (
             <Reveal key={h.slug} index={i}>
-              <Link href={`/baca/${h.slug}/${h.chapterSlug}`} className="card">
+              <Link href={`/baca/${h.slug}/${h.chapterSlug}?source=${h.source ?? "bacakomik"}`} className="card">
                 <div className="card-cover">
                   {h.cover ? (
                     // eslint-disable-next-line @next/next/no-img-element

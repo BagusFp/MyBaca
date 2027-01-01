@@ -23,6 +23,13 @@ export default function Shell({ children }: { children: ReactNode }) {
   const ticking = useRef(false);
 
   useEffect(() => {
+    const q = query.trim();
+    if (q.length < 3 || pathname !== "/komik") return;
+    const t = setTimeout(() => router.replace(`/komik?q=${encodeURIComponent(q)}`), 450);
+    return () => clearTimeout(t);
+  }, [query, pathname, router]);
+
+  useEffect(() => {
     const onScroll = () => {
       if (ticking.current) return;
       ticking.current = true;

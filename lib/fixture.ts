@@ -36,6 +36,21 @@ export const fixtureItems: ComicItem[] = [
   // Pola BacaKomik asli: slug judul berawalan angka, slug chapter tanpa awalan.
   item({ title: "Eleceed", slug: "883432-eleceed", chapter: "Chapter 426", chapterNumber: 426, rating: "8.90" }),
   item({
+    title: "Arelyn Is Sick and Tired",
+    slug: "arelyn-is-sick-and-tired",
+    chapter: "Chapter 92",
+    chapterNumber: 92,
+    rating: "8.20",
+    genres: ["Fantasy", "Romance", "Shoujo"],
+    source: "kiryuu",
+    sources: [
+      { source: "kiryuu", slug: "arelyn-is-sick-and-tired", latest: 92, unique: 93 },
+      { source: "komikstation", slug: "arelyn-is-sick-and-tired", latest: 92, unique: 92 },
+    ],
+  }),
+  item({ title: "Contoh Yaoi Tersembunyi", slug: "contoh-yaoi", chapter: "Chapter 12", chapterNumber: 12, genres: ["Romance", "Yaoi"] }),
+  item({ title: "Contoh Ecchi Tersembunyi", slug: "contoh-ecchi", chapter: "Chapter 9", chapterNumber: 9, genres: ["Comedy", "Ecchi", "Mature"] }),
+  item({
     title: "Omniscient Reader's Viewpoint",
     slug: "478804-omniscient-readers-viewpoint",
     chapter: "Chapter 321",
@@ -50,7 +65,10 @@ export function fixtureCatalog(kind: string, query?: string): CatalogResponse {
     const q = query.toLowerCase();
     items = fixtureItems.filter((i) => i.title.toLowerCase().includes(q) || i.slug.includes(q.replace(/\s+/g, "-")));
   }
-  if (kind === "genre") items = fixtureItems.filter((i) => i.genres.includes("Historical") || i.slug === "serena");
+  if (kind === "genre" && query) {
+    const wanted = query.toLowerCase();
+    items = fixtureItems.filter((i) => i.genres.some((g) => g.toLowerCase().replace(/[^a-z0-9]+/g, "-") === wanted));
+  }
   return { items, hasNextPage: false, page: 1 };
 }
 
@@ -59,13 +77,22 @@ export function fixtureDetail(slug: string): ComicDetail | null {
   if (!found) return null;
   const latest = found.chapterNumber ?? 10;
   const chapters = [];
-  for (let n = latest; n >= Math.max(1, latest - 4); n--) {
+  const floor = latest > 100 ? 1 : Math.max(1, latest - 4);
+  for (let n = latest; n >= floor; n--) {
     chapters.push({
       number: n,
       label: `Chapter ${n}`,
       chapterSlug: `${slug.replace(/^\d+-/, "")}-chapter-${n}`,
       date: n === latest ? "7 hari yang lalu" : "1 minggu yang lalu",
     });
+    if (slug === EVIL_SLUG && n === 125) {
+      chapters.push({
+        number: 124.5,
+        label: "Chapter 124.5",
+        chapterSlug: `${slug}-chapter-124-5`,
+        date: "1 minggu yang lalu",
+      });
+    }
   }
   return {
     title: found.title,
@@ -79,6 +106,8 @@ export function fixtureDetail(slug: string): ComicDetail | null {
     synopsis: "Sinopsis contoh untuk pengujian MyBaca.",
     genres: found.genres.length ? found.genres : ["Fantasy", "Romance"],
     chapters,
+    source: found.source ?? "bacakomik",
+    sources: found.sources ?? [{ source: found.source ?? "bacakomik", slug, latest, unique: chapters.length }],
   };
 }
 
@@ -96,5 +125,6 @@ export function fixtureChapter(slug: string, chapterSlug: string): ChapterData {
     chapterSlug,
     number,
     images,
+    source: found?.source ?? "bacakomik",
   };
 }

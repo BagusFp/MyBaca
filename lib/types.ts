@@ -1,3 +1,12 @@
+export type SourceId = "bacakomik" | "kiryuu" | "komikstation" | "komiku";
+
+export interface SourceOption {
+  source: SourceId;
+  slug: string;
+  latest: number | null;
+  unique: number | null;
+}
+
 export interface ComicItem {
   title: string;
   slug: string;
@@ -8,6 +17,10 @@ export interface ComicItem {
   type: string | null;
   rating: string | null;
   genres: string[];
+  source?: SourceId;
+  sources?: SourceOption[];
+  uniqueChapters?: number;
+  latestImages?: number;
 }
 
 export interface ChapterRef {
@@ -29,6 +42,8 @@ export interface ComicDetail {
   synopsis: string | null;
   genres: string[];
   chapters: ChapterRef[];
+  source?: SourceId;
+  sources?: SourceOption[];
 }
 
 export interface ChapterData {
@@ -37,6 +52,7 @@ export interface ChapterData {
   chapterSlug: string;
   number: number | null;
   images: string[];
+  source?: SourceId;
 }
 
 export interface CatalogResponse {

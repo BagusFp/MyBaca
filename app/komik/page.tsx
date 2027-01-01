@@ -1,10 +1,11 @@
 "use client";
 
+import Link from "next/link";
 import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import ComicCard, { CardSkeletons, Reveal } from "@/components/ComicCard";
-import { useCachedFetch } from "@/lib/client";
-import { GENRES, genreSlug } from "@/lib/genres";
+import { useCachedFetch, useHiddenGenres } from "@/lib/client";
+import { GENRES, filterByGenre, genreSlug } from "@/lib/genres";
 import type { CatalogResponse } from "@/lib/types";
 
 function KomikInner() {
@@ -13,13 +14,27 @@ function KomikInner() {
   const [genre, setGenre] = useState<string | null>(null);
   const [type, setType] = useState<string | null>(null);
   const [page, setPage] = useState(1);
+  const hidden = useHiddenGenres();
+  const hide = hidden.join(",");
+  const activeGenre = genre && hidden.includes(genre) ? null : genre;
 
-  const kind = q ? "search" : genre ? "genre" : type ? "type" : "latest";
-  const value = q || genre || type || "";
-  const { data, error, loading, refreshing } = useCachedFetch<CatalogResponse>(
-    `catalog:${kind}:${value}:${page}`,
-    `/api/catalog?kind=${kind}&value=${encodeURIComponent(value)}&page=${page}`,
+  const kind = q ? "search" : activeGenre ? "genre" : type ? "type" : "latest";
+  const value = q || activeGenre || type || "";
+  const full = useCachedFetch<CatalogResponse>(
+    `catalog:${kind}:${value}:${page}:${hide}`,
+    `/api/catalog?kind=${kind}&value=${encodeURIComponent(value)}&page=${page}&hide=${encodeURIComponent(hide)}`,
   );
+  const primary = useCachedFetch<CatalogResponse>(
+    q ? `catalog:search-primary:${value}:${hide}` : "catalog:none",
+    q
+      ? `/api/catalog?kind=search&value=${encodeURIComponent(value)}&stage=primary&hide=${encodeURIComponent(hide)}`
+      : "/api/catalog?kind=latest",
+  );
+  const rawData = full.data ?? (q ? primary.data : null);
+  const data = rawData ? { ...rawData, items: filterByGenre(rawData.items, new Set(hidden)) } : null;
+  const error = full.error;
+  const loading = !data && full.loading;
+  const refreshing = full.refreshing;
 
   return (
     <>
@@ -48,7 +63,7 @@ function KomikInner() {
           <div className="filter-row" aria-label="Filter genre">
             <button
               type="button"
-              className={`chip${genre === null ? " active" : ""}`}
+              className={`chip${activeGenre === null ? " active" : ""}`}
               onClick={() => {
                 setGenre(null);
                 setPage(1);
@@ -56,13 +71,13 @@ function KomikInner() {
             >
               Semua Genre
             </button>
-            {GENRES.map((g) => {
+            {GENRES.filter((g) => !hidden.includes(genreSlug(g))).map((g) => {
               const slug = genreSlug(g);
               return (
                 <button
                   key={slug}
                   type="button"
-                  className={`chip${genre === slug ? " active" : ""}`}
+                  className={`chip${activeGenre === slug ? " active" : ""}`}
                   onClick={() => {
                     setGenre(slug);
                     setType(null);
@@ -74,6 +89,9 @@ function KomikInner() {
               );
             })}
           </div>
+          <div className="filter-row">
+            <Link href="/akun#genre" className="chip">Pengaturan Genre</Link>
+          </div>
         </>
       ) : null}
       {loading ? <CardSkeletons /> : null}
@@ -82,7 +100,7 @@ function KomikInner() {
       {data ? (
         <div className="card-list">
           {data.items.map((item, i) => (
-            <Reveal key={item.slug} index={i}>
+            <Reveal key={`${item.source ?? "bacakomik"}:${item.slug}`} index={i}>
               <ComicCard item={item} />
             </Reveal>
           ))}
